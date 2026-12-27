@@ -1,6 +1,7 @@
 import argparse
 from git_tool import get_status, get_diff, get_branch, get_branch_diff
 from ai import ask_ai
+from validator import fix_commit, fix_pr
 
 COMMIT_PROMPT = """아래 git diff를 읽고 한국어 커밋 메시지를 작성해줘.
 - 첫 줄: 'feat: 내용' 형식의 제목 (feat/fix/docs/refactor 중 선택, 50자 이내)
@@ -34,7 +35,7 @@ def make_commit():
     print(f"[INFO] Git diff 수집 완료: {len(diff.splitlines())}줄")
 
     print("[INFO] AI API 요청 중... (1회 호출)")
-    message = ask_ai(COMMIT_PROMPT + diff)
+    message = fix_commit(ask_ai(COMMIT_PROMPT + diff))
     print("--- Commit Message ---")
     print(message)
     print("----------------------")
@@ -48,12 +49,12 @@ def make_pr():
     print(f"[INFO] Git diff 수집 완료: {len(diff.splitlines())}줄")
 
     print("[INFO] AI API 요청 중... (1회 호출)")
-    title, _, body = ask_ai(PR_PROMPT + diff).partition("\n")
+    title, body = fix_pr(ask_ai(PR_PROMPT + diff))
     print("--- PR Title ---")
-    print(title.strip())
+    print(title)
     print()
     print("--- PR Body ---")
-    print(body.strip())
+    print(body)
     print("---------------")
 
 if __name__ == "__main__":
