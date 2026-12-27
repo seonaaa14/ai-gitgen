@@ -7,7 +7,7 @@ Git 변경 사항을 읽고 커밋 메시지와 PR 초안을 만들어주는 Pyt
 Python 3.10 이상과 Git이 필요합니다. (아래 명령은 macOS 기준)
 
 ```bash
-git clone 저장소_주소
+git clone https://github.com/seonaaa14/ai-gitgen.git
 cd ai-gitgen
 python3 -m venv .venv
 source .venv/bin/activate
