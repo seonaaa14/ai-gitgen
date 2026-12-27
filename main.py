@@ -2,6 +2,7 @@ import argparse
 from git_tool import get_status, get_diff, get_branch, get_branch_diff
 from ai import ask_ai
 from validator import fix_commit, fix_pr
+from safety import apply_safe_mode
 
 COMMIT_PROMPT = """아래 git diff를 읽고 한국어 커밋 메시지를 작성해줘.
 - 첫 줄: 'feat: 내용' 형식의 제목 (feat/fix/docs/refactor 중 선택, 50자 이내)
@@ -21,7 +22,18 @@ PR_PROMPT = """아래 git diff를 읽고 한국어 PR 제목과 본문을 작성
 
 """
 
-def make_commit():
+def request_ai(prompt, diff, args):
+    if args.safe_mode:
+        diff = apply_safe_mode(diff)
+    print("[INFO] AI API 요청 중... (1회 호출)")
+    return ask_ai(
+        prompt + diff,
+        model=args.model,
+        temperature=args.temperature,
+        max_tokens=args.max_tokens,
+    )
+
+def make_commit(args):
     status = get_status()
     if not status.strip():
         print("[INFO] 변경 사항이 없습니다.")
@@ -34,13 +46,12 @@ def make_commit():
         return
     print(f"[INFO] Git diff 수집 완료: {len(diff.splitlines())}줄")
 
-    print("[INFO] AI API 요청 중... (1회 호출)")
-    message = fix_commit(ask_ai(COMMIT_PROMPT + diff))
+    message = fix_commit(request_ai(COMMIT_PROMPT, diff, args))
     print("--- Commit Message ---")
     print(message)
     print("----------------------")
 
-def make_pr():
+def make_pr(args):
     print(f"[INFO] 현재 브랜치: {get_branch()}")
     diff = get_branch_diff()
     if not diff.strip():
@@ -48,8 +59,7 @@ def make_pr():
         return
     print(f"[INFO] Git diff 수집 완료: {len(diff.splitlines())}줄")
 
-    print("[INFO] AI API 요청 중... (1회 호출)")
-    title, body = fix_pr(ask_ai(PR_PROMPT + diff))
+    title, body = fix_pr(request_ai(PR_PROMPT, diff, args))
     print("--- PR Title ---")
     print(title)
     print()
@@ -58,14 +68,18 @@ def make_pr():
     print("---------------")
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser()
+    parser = argparse.ArgumentParser(description="AI 커밋/PR 초안 생성기")
     parser.add_argument("command", choices=["commit", "pr"])
+    parser.add_argument("--model", help="모델 이름 (기본값: AI_MODEL 환경변수)")
+    parser.add_argument("--temperature", type=float, default=0.3, help="기본값: 0.3")
+    parser.add_argument("--max-tokens", type=int, default=2048, help="기본값: 2048")
+    parser.add_argument("--safe-mode", action="store_true", help="민감정보를 가리고 전송량을 제한")
     args = parser.parse_args()
 
     try:
         if args.command == "commit":
-            make_commit()
+            make_commit(args)
         else:
-            make_pr()
+            make_pr(args)
     except RuntimeError as e:
         print(f"[ERROR] {e}")
